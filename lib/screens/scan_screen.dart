@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -26,9 +27,12 @@ class ScanScreen extends StatefulWidget {
 }
 
 class _ScanScreenState extends State<ScanScreen>
-    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+    with WidgetsBindingObserver, TickerProviderStateMixin {
   late final MobileScannerController _controller;
   late final AnimationController _lineController;
+
+  /// 讀取成功時的向外擴散脈衝。
+  late final AnimationController _pulseController;
 
   String? _leftCode;
   String? _rightCode;
@@ -47,6 +51,10 @@ class _ScanScreenState extends State<ScanScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1800),
     )..repeat(reverse: true);
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 650),
+    );
     _controller = MobileScannerController(
       autoStart: false,
       facing: CameraFacing.back,
@@ -60,6 +68,7 @@ class _ScanScreenState extends State<ScanScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _lineController.dispose();
+    _pulseController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -162,6 +171,7 @@ class _ScanScreenState extends State<ScanScreen>
     }
     if (changed) {
       HapticFeedback.selectionClick();
+      _pulseController.forward(from: 0);
       setState(() {});
     }
 
@@ -270,14 +280,21 @@ class _ScanScreenState extends State<ScanScreen>
           ),
           // 取景框動畫
           AnimatedBuilder(
-            animation: _lineController,
-            builder: (context, _) => CustomPaint(
-              painter: ScanOverlayPainter(
-                progress: _lineController.value,
-                leftFound: _leftCode != null,
-                rightFound: _rightCode != null,
-              ),
-            ),
+            animation: Listenable.merge([_lineController, _pulseController]),
+            builder: (context, _) {
+              final bothFound = _leftCode != null && _rightCode != null;
+              return CustomPaint(
+                painter: ScanOverlayPainter(
+                  progress: _lineController.value,
+                  leftFound: _leftCode != null,
+                  rightFound: _rightCode != null,
+                  pulse: bothFound || _pulseController.isAnimating
+                      ? _pulseController.value
+                      : 0,
+                  showScanLine: !bothFound,
+                ),
+              );
+            },
           ),
           // 頂部列
           SafeArea(
@@ -365,109 +382,176 @@ class _ScanScreenState extends State<ScanScreen>
 
   Widget _buildBottomPanel(BuildContext context) {
     final hasAny = _leftCode != null || _rightCode != null;
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: Colors.black54,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(child: _statusChip('左碼（票頭）', _leftCode != null, _leftCode?.length)),
-              const SizedBox(width: 10),
-              Expanded(child: _statusChip('右碼（明細）', _rightCode != null, _rightCode?.length)),
-            ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+        child: Container(
+          margin: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.42),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
           ),
-          const SizedBox(height: 10),
-          Text(
-            _statusText(),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.4),
-          ),
-          const SizedBox(height: 10),
-          Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              if (!_cameraStarted)
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _starting ? null : _startCamera,
-                    icon: _starting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.photo_camera),
-                    label: Text(_starting ? '啟動中…' : '啟動相機'),
-                  ),
-                )
-              else ...[
-                if (_leftCode != null && _rightCode == null)
+              Row(
+                children: [
                   Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.white38),
-                      ),
-                      onPressed: _openLeftOnly,
-                      icon: const Icon(Icons.info_outline, size: 18),
-                      label: const Text('僅用左碼'),
-                    ),
+                    child: _statusChip('左碼 · 票頭', _leftCode != null, _leftCode?.length),
                   ),
-                if (hasAny) ...[
                   const SizedBox(width: 10),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38),
-                    ),
-                    onPressed: _resetBuffer,
-                    child: const Text('重置'),
+                  Expanded(
+                    child: _statusChip('右碼 · 明細', _rightCode != null, _rightCode?.length),
                   ),
                 ],
-              ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _statusText(),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  height: 1.45,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (!_cameraStarted)
+                    Expanded(
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                        onPressed: _starting ? null : _startCamera,
+                        icon: _starting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.photo_camera_rounded),
+                        label: Text(_starting ? '啟動中…' : '啟動相機'),
+                      ),
+                    )
+                  else ...[
+                    if (_leftCode != null && _rightCode == null)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(0, 44),
+                            side: BorderSide(
+                              color: Colors.white.withValues(alpha: 0.3),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: _openLeftOnly,
+                          icon: const Icon(Icons.info_outline, size: 18),
+                          label: const Text('僅用左碼'),
+                        ),
+                      ),
+                    if (hasAny) ...[
+                      const SizedBox(width: 10),
+                      OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 44),
+                          side: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.3),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: _resetBuffer,
+                        child: const Text('重置'),
+                      ),
+                    ],
+                  ],
+                ],
+              ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _statusChip(String label, bool found, int? length) {
+    const accent = Color(0xFF34D399);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      decoration: BoxDecoration(
+        color: found
+            ? accent.withValues(alpha: 0.16)
+            : Colors.white.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: found
+              ? accent.withValues(alpha: 0.8)
+              : Colors.white.withValues(alpha: 0.16),
+          width: 1.1,
+        ),
+      ),
+      child: Row(
+        children: [
+          found
+              ? const Icon(Icons.check_circle_rounded, size: 18, color: accent)
+              : AnimatedBuilder(
+                  animation: _lineController,
+                  builder: (_, _) => _waitingDot(_lineController.value),
+                ),
+          const SizedBox(width: 8),
+          Text(
+            found ? '$label ✓' : label,
+            style: TextStyle(
+              color: found ? Colors.white : Colors.white60,
+              fontWeight: FontWeight.w600,
+              fontSize: 12.5,
+              letterSpacing: 0.2,
+            ),
+          ),
+          const Spacer(),
+          AnimatedOpacity(
+            opacity: length != null ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: Text(
+              '${length ?? 0} 碼',
+              style: const TextStyle(color: Colors.white38, fontSize: 11),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _statusChip(String label, bool found, int? length) {
-    final color = found ? const Color(0xFF4CAF50) : Colors.white24;
+  /// 等待中的呼吸光點。
+  Widget _waitingDot(double t) {
+    final opacity = 0.35 + 0.55 * t;
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      width: 9,
+      height: 9,
       decoration: BoxDecoration(
-        color: found ? const Color(0x334CAF50) : Colors.white10,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            found ? Icons.check_circle : Icons.radio_button_unchecked,
-            size: 18,
-            color: found ? const Color(0xFF4CAF50) : Colors.white38,
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: opacity),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.white.withValues(alpha: opacity * 0.5),
+            blurRadius: 7,
           ),
-          const SizedBox(width: 8),
-          Text(
-            found ? '$label ✓' : label,
-            style: TextStyle(
-              color: found ? Colors.white : Colors.white54,
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-          ),
-          const Spacer(),
-          if (length != null)
-            Text(
-              '$length碼',
-              style: const TextStyle(color: Colors.white38, fontSize: 11),
-            ),
         ],
       ),
     );
