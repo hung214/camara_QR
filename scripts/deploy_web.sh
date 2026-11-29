@@ -8,7 +8,7 @@
 #       Source 選「Deploy from a branch」→ Branch 選 gh-pages / (root)。
 set -euo pipefail
 
-REPO_URL="${REPO_URL:-https://github.com/hung214/camara_QR.git}"
+REPO_URL="${REPO_URL:-git@github.com:hung214/camara_QR.git}"
 BASE_HREF="${BASE_HREF:-/camara_QR/}"
 PAGES_URL="https://hung214.github.io${BASE_HREF}"
 
