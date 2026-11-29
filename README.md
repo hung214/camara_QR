@@ -1,0 +1,86 @@
+# 電子發票掃描器（PWA）
+
+Flutter Web 建置的 **台灣紙本電子發票雙 QR Code 掃描器** PWA，支援 iPhone（iOS Safari / 加入主畫面）與 Android 同時掃描發票左右兩個 QR Code，解析出發票號碼與消費明細。
+
+- **線上測試網址**：<https://hung214.github.io/camara_QR/>
+
+## 架構與技術
+
+| 項目 | 選擇 | 說明 |
+|---|---|---|
+| 框架 | Flutter 3.47（Web, Material 3） | `--pwa-strategy=offline-first` 產出 PWA |
+| 掃描引擎 | `mobile_scanner 7.5` | Web 上 Safari 17+ 用原生 BarcodeDetector API，其餘瀏覽器自動 fallback 至 **zxing-wasm**（首次使用從 CDN 載入約 2MB） |
+| 多碼偵測 | `BarcodeCapture.barcodes` | 一次回傳畫面中所有 QR Code，依 `**` 起始符 + 座標 x 判斷左右 |
+| 發票解析 | 財政部規格書 Ver 1.9 | 77 碼票頭 + 左右碼明細合併、Big5 / UTF-8 / Base64 三種編碼 |
+| 紀錄儲存 | `shared_preferences` | Web 上存於 localStorage |
+| 雙機測試 | `qr_flutter` | 內建示範模式：一台顯示發票 QR、另一台掃描 |
+
+## 專案結構
+
+```
+lib/
+├── main.dart                     # App 進入點與路由
+├── data/sample_invoice.dart      # 財政部官方範例（雙機示範用）
+├── models/invoice.dart           # 發票 / 明細資料模型
+├── services/
+│   ├── invoice_parser.dart       # 核心：雙碼合併與解析邏輯
+│   ├── big5_decoder*.dart        # Web 上用 TextDecoder('big5') 還原 Big5 品名
+│   └── history_store.dart        # 掃描紀錄持久化
+├── screens/
+│   ├── home_screen.dart          # 主畫面（HTTPS 環境檢查提示）
+│   ├── scan_screen.dart          # 掃描：雙碼狀態機 + iOS PWA 相機生命週期管理
+│   ├── result_screen.dart        # 解析結果（票頭 + 明細 + 警示）
+│   ├── history_screen.dart       # 掃描紀錄
+│   ├── manual_input_screen.dart  # 手動貼上字串測試解析（免相機）
+│   └── demo_screen.dart          # 雙機示範模式（顯示示範發票 QR）
+└── widgets/scan_overlay.dart     # 左右取景框 + 掃描線動畫
+```
+
+## 兩台裝置測試流程
+
+### 1️⃣ 部署到 GitHub Pages（HTTPS，兩台手機都能開相機）
+
+```bash
+./scripts/deploy_web.sh
+```
+
+- 部署後網址：`https://hung214.github.io/camara_QR/`
+- **第一次部署**需到 GitHub 倉庫 → `Settings → Pages → Build and deployment`：
+  Source 選 **Deploy from a branch**，Branch 選 **gh-pages / (root)**，儲存後等 1~2 分鐘生效。
+
+### 2️⃣ iPhone（iOS Safari / PWA）
+
+1. 兩台裝置都用 Safari / Chrome 開啟上面的網址（**必須 HTTPS**，相機權限要求）。
+2. iPhone 點「分享 → 加入主畫面」→ 從主畫面圖示開啟即是 PWA（獨立視窗模式）。
+3. 點「掃描發票」→「啟動相機」→ 允許相機權限。
+4. 把發票**左右兩個 QR Code 同時對準取景框**，左右狀態燈都變綠即自動解析。
+
+> iOS PWA 相機黑畫面防護已內建：切到背景或鎖屏時自動釋放相機串流（`visibilitychange` → 停止 track），回到前景自動重新啟動並重新綁定預覽。
+
+### 3️⃣ 沒有發票紙本？用雙機示範模式
+
+- 裝置 A：首頁 →「雙機示範模式」→ 螢幕亮度調高，顯示官方規格書的示範發票 QR。
+- 裝置 B：開「掃描發票」對準裝置 A 的畫面 → 應解析出：乾電池 1×105、口罩 1×210、牛奶 1×25，總計 340 元。
+
+### 4️⃣ 本機開發
+
+```bash
+./scripts/run_dev.sh          # 區網 HTTP（僅能測 UI，相機不可用）
+flutter run -d chrome         # 本機 Chrome（localhost 可測相機）
+flutter test                  # 解析器單元測試（13 案例）
+```
+
+## 發票 QR Code 解析規則（規格書 Ver 1.9）
+
+- **左碼前 77 碼**：字軌 10 + 民國日期 7 + 隨機碼 4 + 銷售額 8（hex）+ 總計額 8（hex）+ 買方 8 + 賣方 8 + 加密驗證 24。
+- **左碼第 78 碼起**：`:自用區:品目數:總筆數:編碼:品名:數量:單價...`
+- **右碼**：`**` 起始符 + 接續明細（Base64 模式時右碼整段為 Base64，先解碼再合併）。
+- 編碼參數：`0` Big5（Web 端以 TextDecoder 還原）、`1` UTF-8、`2` Base64、`3` 境外電商 UTF-8。
+- 官方範例：`AB11223344 1020523 9999 00000144 00000154 00000000 01234567 <24碼>:**********:3:3:1:乾電池:1:105:` ＋ `**口罩:1:210:牛奶:1:25`。
+
+## 已知限制
+
+- zxing-wasm 從 jsDelivr CDN 載入，**離線 PWA 首次掃描需網路**（iOS 17+ 用原生 API 不受影響）。
+- 發票明細最多記載於 QR 的筆數有限，超過時會顯示「僅記載 X/Y 筆品目」提醒（此為規格行為）。
+- 境外電商發票（規格三）之 10 碼金額欄位未特殊處理，解析為最佳努力。
+- 相機解析度要求 1920×1080；部分 Android 裝置若對焦慢，請離發票 10~15 公分。
