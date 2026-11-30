@@ -25,6 +25,7 @@ lib/
 ├── services/
 │   ├── invoice_parser.dart       # 核心：雙碼合併與解析邏輯
 │   ├── big5_decoder*.dart        # Web 上用 TextDecoder('big5') 還原 Big5 品名
+│   ├── preview_stabilizer*.dart  # 修復 iOS Safari 預覽尺寸錯亂（見更新紀錄 2）
 │   └── history_store.dart        # 掃描紀錄持久化
 ├── screens/
 │   ├── home_screen.dart          # 主畫面（HTTPS 環境檢查提示）
@@ -35,6 +36,37 @@ lib/
 │   └── demo_screen.dart          # 雙機示範模式（顯示示範發票 QR）
 └── widgets/scan_overlay.dart     # 左右取景框 + 掃描線動畫
 ```
+
+## 版本更新紀錄
+
+### 3. iOS Safari「返回掃描畫面後相機預覽尺寸錯亂」修正（2026-11-30）
+
+**現象**：iPhone 掃描完發票、查看結果返回掃描畫面後，鏡頭預覽有很高機率不再是原本的滿版尺寸（變形、黑邊或縮小）。
+
+**根源**（從 mobile_scanner 7.5 原始碼確認）：
+- Flutter Web 頁面轉場會對相機 platform view（`<video>`）做平移變換，iOS Safari 在變換後極易保留錯誤的排版狀態；
+- plugin 在 `stop()` 時把 video 從畫面移除、`start()` 時重建，重建後 Safari 可能帶舊尺寸。
+
+**修正**：
+1. **結果頁改為全螢幕 Dialog**（`showGeneralDialog`，淡入 + 微縮放轉場）——底層相機的 `<video>` 元素從頭到尾不離開畫面樹、不被任何轉場變換，返回時預覽即為原樣，且相機不必重啟、速度更快；
+2. **新增 `lib/services/preview_stabilizer*.dart`**——相機每次啟動/重啟後自動：等 `<video>` 拿到實際解析度（`videoWidth > 0`）→ 若被 Safari 暫停則 `play()` 恢復 → 以寬度微調（100% → 100.5% → 100%）強制 Safari 重算版面；
+3. 關閉結果頁與背景回前景（相機重啟）後皆自動執行穩定程序。
+
+### 2. 掃描介面質感升級（2026-11-29）
+
+- 取景框重繪：柔光漸層遮罩（邊緣暗、底部漸深）、發光柔邊 + 半透明細框、20px 圓角 + 圓角括號、emerald 成功色；
+- 讀取回饋：任一碼讀到時該框出現向外擴散的**脈衝環**（0.65 秒淡出）+ 中央勾勾圖示 + 淡綠填充；左右碼都讀完後掃描線自動隱藏；
+- 底部面板改為**毛玻璃**（BackdropFilter 高斯模糊 + 白描邊），等待中的狀態燈改為**呼吸光點**，狀態晶片平滑變色 + 碼數淡入；
+- 取景框下方新增「左碼 · 票頭」「右碼 · 明細」標籤（讀到後轉綠）。
+
+### 1. 初版功能（2026-11-29）
+
+- Flutter Web PWA（offline-first service worker + manifest，GitHub Pages 部署腳本）；
+- `mobile_scanner 7.5` 掃描引擎：Safari 17+ 用原生 BarcodeDetector API，其餘瀏覽器 fallback 至 zxing-wasm；
+- 雙 QR Code 同時偵測與合併解析（財政部規格書 Ver 1.9），支援 Big5 / UTF-8 / Base64 三種編碼，含非官方「右碼重複標頭」相容處理；
+- iOS PWA 相機生命週期管理：使用者手勢啟動、背景釋放串流、前景自動重啟（防黑畫面）；
+- 掃描紀錄（localStorage）、手動輸入解析、雙機示範模式（顯示示範發票 QR 供另一台掃描）；
+- 解析器單元測試 13 案例。
 
 ## 兩台裝置測試流程
 
@@ -56,6 +88,8 @@ lib/
 4. 把發票**左右兩個 QR Code 同時對準取景框**，左右狀態燈都變綠即自動解析。
 
 > iOS PWA 相機黑畫面防護已內建：切到背景或鎖屏時自動釋放相機串流（`visibilitychange` → 停止 track），回到前景自動重新啟動並重新綁定預覽。
+>
+> 💡 部署新版本後，已加入主畫面的 PWA 需**殺掉 App 重開**（或 Safari 先重新整理一次）才會抓到新版 service worker。
 
 ### 3️⃣ 沒有發票紙本？用雙機示範模式
 
