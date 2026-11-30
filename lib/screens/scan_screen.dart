@@ -305,7 +305,7 @@ class _ScanScreenState extends State<ScanScreen>
 
   Widget _photoButton() {
     return IconButton(
-      tooltip: '從相簿掃描',
+      tooltip: '拍照或從相簿掃描',
       style: IconButton.styleFrom(
         backgroundColor: Colors.white.withValues(alpha: 0.12),
         foregroundColor: Colors.white,

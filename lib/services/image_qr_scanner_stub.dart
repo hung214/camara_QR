@@ -1,13 +1,8 @@
 /// 非 Web 平台的 stub：原生 App 可改接 image_picker 實作。
 library;
 
-import 'dart:typed_data';
+import 'image_qr_scanner_types.dart';
 
-class PickedInvoiceImage {
-  const PickedInvoiceImage({required this.bytes, required this.qrValues});
-
-  final Uint8List bytes;
-  final List<String> qrValues;
-}
-
-Future<PickedInvoiceImage?> pickAndDecodeInvoiceImage() async => null;
+Future<PickedInvoiceImage?> pickAndDecodeInvoiceImage({
+  ImagePickSource source = ImagePickSource.gallery,
+}) async => null;

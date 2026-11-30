@@ -7,7 +7,7 @@ import '../services/image_qr_scanner.dart';
 import '../services/invoice_parser.dart';
 import 'result_screen.dart';
 
-/// 從相簿照片掃描發票：選取照片 → 解碼 QR → 分類左右碼 → 解析。
+/// 從相簿照片或直接拍照掃描發票：取得圖片 → 解碼 QR → 分類左右碼 → 解析。
 class GalleryScanScreen extends StatefulWidget {
   const GalleryScanScreen({super.key});
 
@@ -24,7 +24,7 @@ class _GalleryScanScreenState extends State<GalleryScanScreen> {
   bool _loading = false;
   String? _error;
 
-  Future<void> _pickAndDecode() async {
+  Future<void> _pickAndDecode(ImagePickSource source) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -33,7 +33,7 @@ class _GalleryScanScreenState extends State<GalleryScanScreen> {
     });
 
     try {
-      final picked = await pickAndDecodeInvoiceImage();
+      final picked = await pickAndDecodeInvoiceImage(source: source);
       if (picked == null) {
         // 使用者取消選擇。
         if (mounted) setState(() => _loading = false);
@@ -104,8 +104,8 @@ class _GalleryScanScreenState extends State<GalleryScanScreen> {
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
-                      '選取一張包含電子發票左右兩個 QR Code 的照片'
-                      '（距離越近、光線越均勻，辨識率越高）。'
+                      '直接拍照或從相簿選取一張包含電子發票左右兩個 QR Code 的照片'
+                      '（距離越近、光線越均勻，辨識率越高；對焦清楚後再按快門）。'
                       '此功能不需相機權限，也可用來驗證之前拍下的發票照片。',
                       style: TextStyle(fontSize: 13, height: 1.5),
                     ),
@@ -154,33 +154,38 @@ class _GalleryScanScreenState extends State<GalleryScanScreen> {
               ),
             )
           else ...[
-            if (foundAny)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: Size(0, foundAny ? 48 : 56),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                icon: const Icon(Icons.photo_library_rounded),
-                label: const Text('再選一張照片'),
-                onPressed: _pickAndDecode,
-              )
-            else
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 56),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                icon: const Icon(Icons.photo_library_rounded, size: 24),
-                label: const Text(
-                  '選擇發票照片',
-                  style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600),
-                ),
-                onPressed: _pickAndDecode,
               ),
+              icon: Icon(
+                Icons.photo_camera_rounded,
+                size: foundAny ? 20 : 24,
+              ),
+              label: Text(
+                foundAny ? '再拍一張' : '直接拍照辨識',
+                style: TextStyle(
+                  fontSize: foundAny ? 15 : 16.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onPressed: () => _pickAndDecode(ImagePickSource.camera),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: Size(0, foundAny ? 44 : 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+              ),
+              icon: const Icon(Icons.photo_library_rounded, size: 20),
+              label: Text(foundAny ? '再從相簿選一張' : '從相簿選擇'),
+              onPressed: () => _pickAndDecode(ImagePickSource.gallery),
+            ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),

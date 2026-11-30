@@ -41,6 +41,14 @@ lib/
 
 ## 版本更新紀錄
 
+### 5. 從相簿掃描新增「直接拍照辨識」（2026-11-30）
+
+- 圖片來源擴充為 `ImagePickSource.gallery / camera`：camera 模式在 file input 加上
+  `capture="environment"`，點擊即直接開啟**後置鏡頭**拍照（iOS Safari / PWA / Android Chrome 皆支援）；
+- 「從相簿掃描」頁改為雙按鈕：**直接拍照辨識**（主）＋ **從相簿選擇**（輔），拍完立即解碼並顯示預覽與左右碼狀態；
+- 掃描畫面的 🖼 按鈕維持不帶 `capture`，iOS 會顯示「拍照 / 照片圖庫」系統選單，兩種來源都能用；
+- 拍照來源與相簿共用同一條解碼管線（縮圖 → zxing-wasm → 原生 BarcodeDetector 備援），行為一致。
+
 ### 4. 從相簿掃描（圖片解碼）功能（2026-11-30）
 
 mobile_scanner 的 `analyzeImage` 在 Web 不支援，自行實作圖片解碼管線：
