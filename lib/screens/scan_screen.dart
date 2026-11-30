@@ -272,11 +272,11 @@ class _ScanScreenState extends State<ScanScreen>
     _openResult(result);
   }
 
-  /// 從相簿照片解碼 QR Code（不需相機權限）。
-  Future<void> _scanFromImage() async {
+  /// 從照片解碼 QR Code：直接拍照（系統後置鏡頭）或從相簿選取。
+  Future<void> _scanFromImage(ImagePickSource source) async {
     if (_handling) return;
-    final picked = await pickAndDecodeInvoiceImage();
-    if (picked == null || !mounted) return; // 取消選擇
+    final picked = await pickAndDecodeInvoiceImage(source: source);
+    if (picked == null || !mounted) return; // 取消拍攝／選擇
 
     final (left, right) = InvoiceParser.pickLeftRight(picked.qrValues);
     if (left == null && right == null) {
@@ -303,9 +303,25 @@ class _ScanScreenState extends State<ScanScreen>
     _openResult(result);
   }
 
+  /// 拍照辨識：直接開啟系統後置鏡頭拍照（capture=environment）。
+  Widget _cameraPhotoButton() {
+    return IconButton(
+      tooltip: '直接拍照辨識',
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.12),
+        foregroundColor: Colors.white,
+        minimumSize: const Size(48, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: const Icon(Icons.photo_camera_rounded),
+      onPressed: () => _scanFromImage(ImagePickSource.camera),
+    );
+  }
+
+  /// 從相簿選取照片解碼。
   Widget _photoButton() {
     return IconButton(
-      tooltip: '拍照或從相簿掃描',
+      tooltip: '從相簿選擇照片',
       style: IconButton.styleFrom(
         backgroundColor: Colors.white.withValues(alpha: 0.12),
         foregroundColor: Colors.white,
@@ -313,7 +329,7 @@ class _ScanScreenState extends State<ScanScreen>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       icon: const Icon(Icons.photo_library_rounded),
-      onPressed: _scanFromImage,
+      onPressed: () => _scanFromImage(ImagePickSource.gallery),
     );
   }
 
@@ -542,6 +558,8 @@ class _ScanScreenState extends State<ScanScreen>
                     ],
                   ],
                   const SizedBox(width: 10),
+                  _cameraPhotoButton(),
+                  const SizedBox(width: 8),
                   _photoButton(),
                 ],
               ),

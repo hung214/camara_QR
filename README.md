@@ -41,6 +41,12 @@ lib/
 
 ## 版本更新紀錄
 
+### 6. 掃描畫面新增相機按鈕（拍照辨識一鍵直達）（2026-11-30）
+
+- 掃描畫面底部面板改為**兩顆並排圖示按鈕**：📷 **直接拍照辨識**（`capture="environment"` 直接開後置鏡頭）＋ 🖼 **從相簿選擇**；
+- 相機未啟動時也能用拍照辨識（走系統相機，不需 getUserMedia 權限），作為即時掃描之外的備援路徑；
+- 解析結果同樣以全螢幕 Dialog 呈現，不離開掃描頁（避免 platform view 轉場問題）。
+
 ### 5. 從相簿掃描新增「直接拍照辨識」（2026-11-30）
 
 - 圖片來源擴充為 `ImagePickSource.gallery / camera`：camera 模式在 file input 加上
@@ -56,7 +62,7 @@ mobile_scanner 的 `analyzeImage` 在 Web 不支援，自行實作圖片解碼�
 - **檔案選擇**：隱藏 `<input type="file" accept="image/*">` 開啟系統相簿選擇器（iOS Safari/PWA 皆可用，不需相機權限），支援 `cancel` 事件偵測取消；
 - **解碼管線**：Blob → `createImageBitmap` → 等比縮小繪製到 canvas（最長邊 1800px，兼顧速度與 12MP 照片的辨識率）→ 依位元組特徵嗅探 MIME（JPEG/PNG/GIF/BMP/WebP/HEIC）；
 - **雙解碼引擎**：優先 **zxing-wasm 3.1.6**（IIFE build 掛 `window.ZXingWASM`，與掃描器共用同一份已載入的腳本；`tryHarder + tryRotate` 提升照片辨識率），載入失敗時退回瀏覽器原生 **BarcodeDetector**（Safari 17+）；
-- **入口**：① 主畫面「從相簿掃描」獨立頁（含照片預覽與左右碼狀態）；② 掃描畫面右下 🖼 按鈕，直接在相機頁選照片並以 Dialog 開結果（不離開相機，避免 platform view 轉場問題）；
+- **入口**：① 主畫面「從相簿掃描」獨立頁（含照片預覽與左右碼狀態）；② 掃描畫面底部 📷／🖼 按鈕（見更新紀錄 6），直接在相機頁拍照或選照片並以 Dialog 開結果（不離開相機，避免 platform view 轉場問題）；
 - 解析器新增 `InvoiceParser.pickLeftRight()`：從照片中的多個 QR 值依 `**` 起始符與 77 碼規則分類左右碼（含單元測試 5 案例）。
 
 ### 3. iOS Safari「返回掃描畫面後相機預覽尺寸錯亂」修正（2026-11-30）
