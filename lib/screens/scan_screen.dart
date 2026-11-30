@@ -6,8 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../models/invoice.dart';
 import '../services/history_store.dart';
 import '../services/invoice_parser.dart';
+import '../services/preview_stabilizer.dart';
 import '../widgets/scan_overlay.dart';
 import 'result_screen.dart';
 
@@ -97,6 +99,8 @@ class _ScanScreenState extends State<ScanScreen>
     try {
       await _controller.start();
       _cameraStarted = true;
+      // iOS Safari：等 video 拿到尺寸並強制重算版面，避免預覽尺寸錯亂。
+      unawaited(stabilizeCameraPreview());
     } on MobileScannerException catch (error) {
       _startError = _describeError(error);
     } catch (_) {
@@ -190,6 +194,47 @@ class _ScanScreenState extends State<ScanScreen>
     return minX;
   }
 
+  /// 開啟解析結果。
+  ///
+  /// 使用全螢幕 Dialog（非 opaque route）而非 Navigator.push：
+  /// 底層相機的 platform view 不會被頁面轉場平移變換，
+  /// 避免 iOS Safari 在返回掃描畫面後預覽尺寸錯亂。
+  void _openResult(InvoiceParseResult result) {
+    HistoryStore.add(result.invoice!).catchError((_) {});
+
+    showGeneralDialog(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: '解析結果',
+      barrierColor: Colors.black.withValues(alpha: 0.92),
+      transitionDuration: const Duration(milliseconds: 260),
+      pageBuilder: (dialogContext, _, _) =>
+          ResultScreen(result: result, allowRescan: true),
+      transitionBuilder: (dialogContext, animation, _, child) {
+        final curve = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curve,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.97, end: 1).animate(curve),
+            child: child,
+          ),
+        );
+      },
+    ).whenComplete(() {
+      if (!mounted) return;
+      // 保險起見：若 Safari 曾暫停影片或版面有殘留狀態，穩定一次。
+      unawaited(stabilizeCameraPreview());
+      setState(() {
+        _leftCode = null;
+        _rightCode = null;
+        _handling = false;
+      });
+    });
+  }
+
   void _parseAndOpen() {
     _handling = true;
     HapticFeedback.mediumImpact();
@@ -207,22 +252,7 @@ class _ScanScreenState extends State<ScanScreen>
       return;
     }
 
-    HistoryStore.add(result.invoice!).catchError((_) {});
-
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute<void>(
-            builder: (_) => ResultScreen(result: result, allowRescan: true),
-          ),
-        )
-        .whenComplete(() {
-      if (!mounted) return;
-      setState(() {
-        _leftCode = null;
-        _rightCode = null;
-        _handling = false;
-      });
-    });
+    _openResult(result);
   }
 
   void _openLeftOnly() {
@@ -238,21 +268,7 @@ class _ScanScreenState extends State<ScanScreen>
       return;
     }
 
-    HistoryStore.add(result.invoice!).catchError((_) {});
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute<void>(
-            builder: (_) => ResultScreen(result: result, allowRescan: true),
-          ),
-        )
-        .whenComplete(() {
-      if (!mounted) return;
-      setState(() {
-        _leftCode = null;
-        _rightCode = null;
-        _handling = false;
-      });
-    });
+    _openResult(result);
   }
 
   void _resetBuffer() {
