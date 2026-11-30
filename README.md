@@ -25,7 +25,8 @@ lib/
 ├── services/
 │   ├── invoice_parser.dart       # 核心：雙碼合併與解析邏輯
 │   ├── big5_decoder*.dart        # Web 上用 TextDecoder('big5') 還原 Big5 品名
-│   ├── preview_stabilizer*.dart  # 修復 iOS Safari 預覽尺寸錯亂（見更新紀錄 2）
+│   ├── preview_stabilizer*.dart  # 修復 iOS Safari 預覽尺寸錯亂（見更新紀錄 3）
+│   ├── image_qr_scanner*.dart    # 從相簿照片解碼 QR（見更新紀錄 4）
 │   └── history_store.dart        # 掃描紀錄持久化
 ├── screens/
 │   ├── home_screen.dart          # 主畫面（HTTPS 環境檢查提示）
@@ -33,11 +34,22 @@ lib/
 │   ├── result_screen.dart        # 解析結果（票頭 + 明細 + 警示）
 │   ├── history_screen.dart       # 掃描紀錄
 │   ├── manual_input_screen.dart  # 手動貼上字串測試解析（免相機）
+│   ├── gallery_scan_screen.dart  # 從相簿照片掃描（見更新紀錄 4）
 │   └── demo_screen.dart          # 雙機示範模式（顯示示範發票 QR）
 └── widgets/scan_overlay.dart     # 左右取景框 + 掃描線動畫
 ```
 
 ## 版本更新紀錄
+
+### 4. 從相簿掃描（圖片解碼）功能（2026-11-30）
+
+mobile_scanner 的 `analyzeImage` 在 Web 不支援，自行實作圖片解碼管線：
+
+- **檔案選擇**：隱藏 `<input type="file" accept="image/*">` 開啟系統相簿選擇器（iOS Safari/PWA 皆可用，不需相機權限），支援 `cancel` 事件偵測取消；
+- **解碼管線**：Blob → `createImageBitmap` → 等比縮小繪製到 canvas（最長邊 1800px，兼顧速度與 12MP 照片的辨識率）→ 依位元組特徵嗅探 MIME（JPEG/PNG/GIF/BMP/WebP/HEIC）；
+- **雙解碼引擎**：優先 **zxing-wasm 3.1.6**（IIFE build 掛 `window.ZXingWASM`，與掃描器共用同一份已載入的腳本；`tryHarder + tryRotate` 提升照片辨識率），載入失敗時退回瀏覽器原生 **BarcodeDetector**（Safari 17+）；
+- **入口**：① 主畫面「從相簿掃描」獨立頁（含照片預覽與左右碼狀態）；② 掃描畫面右下 🖼 按鈕，直接在相機頁選照片並以 Dialog 開結果（不離開相機，避免 platform view 轉場問題）；
+- 解析器新增 `InvoiceParser.pickLeftRight()`：從照片中的多個 QR 值依 `**` 起始符與 77 碼規則分類左右碼（含單元測試 5 案例）。
 
 ### 3. iOS Safari「返回掃描畫面後相機預覽尺寸錯亂」修正（2026-11-30）
 

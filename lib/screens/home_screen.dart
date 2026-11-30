@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'demo_screen.dart';
+import 'gallery_scan_screen.dart';
 import 'history_screen.dart';
 import 'manual_input_screen.dart';
 import 'scan_screen.dart';
@@ -91,6 +92,13 @@ class HomeScreen extends StatelessWidget {
                     subtitle: '本機顯示示範發票 QR Code，另一台裝置掃描',
                     onTap: () =>
                         Navigator.of(context).pushNamed(DemoScreen.route),
+                  ),
+                  _MenuTile(
+                    icon: Icons.photo_library_rounded,
+                    title: '從相簿掃描',
+                    subtitle: '選取發票照片解碼 QR Code（不需相機權限）',
+                    onTap: () =>
+                        Navigator.of(context).pushNamed(GalleryScanScreen.route),
                   ),
                   _MenuTile(
                     icon: Icons.keyboard_alt_outlined,

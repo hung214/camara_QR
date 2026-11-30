@@ -179,4 +179,44 @@ void main() {
       expect(result.invoice!.totalAmount, 0x1F4);
     });
   });
+
+  group('InvoiceParser.pickLeftRight：多碼分類', () {
+    test('左右碼同時存在', () {
+      final (left, right) = InvoiceParser.pickLeftRight([
+        '$header77:**********:3:3:1:乾電池:1:105:',
+        '**口罩:1:210:牛奶:1:25',
+      ]);
+      expect(left, isNotNull);
+      expect(left, startsWith('AB11223344'));
+      expect(right, '**口罩:1:210:牛奶:1:25');
+    });
+
+    test('僅右碼', () {
+      final (left, right) = InvoiceParser.pickLeftRight(['**口罩:1:210']);
+      expect(left, isNull);
+      expect(right, '**口罩:1:210');
+    });
+
+    test('一般網址 QR 被忽略', () {
+      final (left, right) = InvoiceParser.pickLeftRight([
+        'https://example.com/aaaa',
+        '$header77:**********:1:1:1:可樂:2:170:',
+      ]);
+      expect(left, isNotNull);
+      expect(right, isNull);
+    });
+
+    test('多個候選左碼取最長', () {
+      final shortLeft = '$header77:**********:1:1:1:可樂:2:170:';
+      final longLeft = '$shortLeft:布丁:1:45:';
+      final (left, _) = InvoiceParser.pickLeftRight([shortLeft, longLeft]);
+      expect(left, longLeft);
+    });
+
+    test('空清單', () {
+      final (left, right) = InvoiceParser.pickLeftRight([]);
+      expect(left, isNull);
+      expect(right, isNull);
+    });
+  });
 }

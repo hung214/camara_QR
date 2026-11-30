@@ -8,6 +8,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../models/invoice.dart';
 import '../services/history_store.dart';
+import '../services/image_qr_scanner.dart';
 import '../services/invoice_parser.dart';
 import '../services/preview_stabilizer.dart';
 import '../widgets/scan_overlay.dart';
@@ -271,6 +272,51 @@ class _ScanScreenState extends State<ScanScreen>
     _openResult(result);
   }
 
+  /// 從相簿照片解碼 QR Code（不需相機權限）。
+  Future<void> _scanFromImage() async {
+    if (_handling) return;
+    final picked = await pickAndDecodeInvoiceImage();
+    if (picked == null || !mounted) return; // 取消選擇
+
+    final (left, right) = InvoiceParser.pickLeftRight(picked.qrValues);
+    if (left == null && right == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('照片中未偵測到 QR Code，請拍攝含左右兩碼的清晰照片')),
+      );
+      return;
+    }
+    if (left == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('只讀到右碼（明細），請拍攝包含左碼（票頭）的照片')),
+      );
+      return;
+    }
+
+    _handling = true;
+    final result = InvoiceParser.parse(left: left, right: right);
+    if (!result.isSuccess) {
+      _handling = false;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error ?? '解析失敗')));
+      return;
+    }
+    _openResult(result);
+  }
+
+  Widget _photoButton() {
+    return IconButton(
+      tooltip: '從相簿掃描',
+      style: IconButton.styleFrom(
+        backgroundColor: Colors.white.withValues(alpha: 0.12),
+        foregroundColor: Colors.white,
+        minimumSize: const Size(48, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      icon: const Icon(Icons.photo_library_rounded),
+      onPressed: _scanFromImage,
+    );
+  }
+
   void _resetBuffer() {
     setState(() {
       _leftCode = null;
@@ -495,6 +541,8 @@ class _ScanScreenState extends State<ScanScreen>
                       ),
                     ],
                   ],
+                  const SizedBox(width: 10),
+                  _photoButton(),
                 ],
               ),
             ],

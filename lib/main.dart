@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'screens/demo_screen.dart';
+import 'screens/gallery_scan_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/manual_input_screen.dart';
@@ -42,6 +43,7 @@ class InvoiceScannerApp extends StatelessWidget {
         HomeScreen.route: (_) => const HomeScreen(),
         ScanScreen.route: (_) => const ScanScreen(),
         HistoryScreen.route: (_) => const HistoryScreen(),
+        GalleryScanScreen.route: (_) => const GalleryScanScreen(),
         ManualInputScreen.route: (_) => const ManualInputScreen(),
         DemoScreen.route: (_) => const DemoScreen(),
       },
