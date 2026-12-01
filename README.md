@@ -3,6 +3,9 @@
 Flutter Web 建置的 **台灣紙本電子發票雙 QR Code 掃描器** PWA，支援 iPhone（iOS Safari / 加入主畫面）與 Android 同時掃描發票左右兩個 QR Code，解析出發票號碼與消費明細。
 
 - **線上測試網址**：<https://hung214.github.io/camara_QR/>
+- **目前版本**：`v1.1.0`（2026-12-01，對應下方更新紀錄 #1–#6）
+  - 線上部署版本可隨時查詢：<https://hung214.github.io/camara_QR/version.txt>（內含版本號與來源 commit）
+  - 對應 git tag：`v1.1.0`；之後每次功能批次版本號 +0.1.0（`pubspec.yaml` 的 `version`）
 
 ## 架構與技術
 
@@ -40,6 +43,14 @@ lib/
 ```
 
 ## 版本更新紀錄
+
+### 7. 版本標記 v1.1.0（2026-12-01）
+
+建立版本管理機制，之後可隨時確認「目前使用／線上部署」的是哪一版：
+
+- `pubspec.yaml` 版本升為 `1.1.0+1`，並打上 git tag `v1.1.0`（之後功能批次 +0.1.0）；
+- 主畫面標題下方顯示版本號（`package_info_plus` 讀取 pubspec 版本，讀取失敗時自動隱藏）；
+- `deploy_web.sh` 部署時在線上根目錄寫入 `version.txt`（版本號 + 來源 commit + 建置時間），deploy 訊息也帶上版本，線上版可直接開 <https://hung214.github.io/camara_QR/version.txt> 查詢。
 
 ### 6. 掃描畫面新增相機按鈕（拍照辨識一鍵直達）（2026-11-30）
 

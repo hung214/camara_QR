@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'demo_screen.dart';
 import 'gallery_scan_screen.dart';
@@ -63,6 +64,21 @@ class HomeScreen extends StatelessWidget {
                     style: textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
+                  ),
+                  const SizedBox(height: 2),
+                  FutureBuilder<PackageInfo>(
+                    future: PackageInfo.fromPlatform(),
+                    builder: (context, snapshot) {
+                      final version = snapshot.data?.version;
+                      if (version == null) return const SizedBox.shrink();
+                      return Text(
+                        'v$version',
+                        textAlign: TextAlign.center,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 28),
                   FilledButton.icon(
